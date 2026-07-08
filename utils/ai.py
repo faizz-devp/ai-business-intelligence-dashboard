@@ -1,3 +1,4 @@
+import streamlit as st
 import google.generativeai as genai
 import os
 from dotenv import load_dotenv
@@ -7,12 +8,28 @@ from dotenv import load_dotenv
 # ----------------------------------------
 load_dotenv()
 
-genai.configure(
-    api_key=os.getenv("GEMINI_API_KEY")
-)
+# ----------------------------------------
+# Get API Key
+# Streamlit Cloud -> st.secrets
+# Local Machine -> .env
+# ----------------------------------------
+try:
+    api_key = st.secrets["GEMINI_API_KEY"]
+except Exception:
+    api_key = os.getenv("GEMINI_API_KEY")
+
+if not api_key:
+    raise ValueError(
+        "Gemini API key not found. Please add GEMINI_API_KEY to your .env file or Streamlit Secrets."
+    )
 
 # ----------------------------------------
-# Gemini Model
+# Configure Gemini
+# ----------------------------------------
+genai.configure(api_key=api_key)
+
+# ----------------------------------------
+# Load Gemini Model
 # ----------------------------------------
 model = genai.GenerativeModel("gemini-2.5-flash")
 
@@ -105,7 +122,7 @@ Create the following subsections:
 Discuss:
 - Total Sales
 - Average Order Value
-- Sales distribution
+- Sales Distribution
 
 ## Profit Performance
 
@@ -118,7 +135,7 @@ Discuss:
 
 Discuss:
 - Total Orders
-- Customer purchasing behaviour
+- Customer Purchasing Behaviour
 
 ## Business Health
 
@@ -149,6 +166,28 @@ Write one professional concluding paragraph.
 Keep the report concise, executive-friendly, and easy to read.
 """
 
-    response = model.generate_content(prompt)
+    try:
+        response = model.generate_content(prompt)
 
-    return response.text
+        if hasattr(response, "text"):
+            return response.text
+
+        return "❌ Gemini returned an empty response."
+
+    except Exception as e:
+        return f"""# ❌ AI Error
+
+The AI Business Consultant could not generate a report.
+
+### Error Details
+
+Error:
+{str(e)}
+
+Please verify:
+
+- Your Gemini API key is valid.
+- The API key exists in Streamlit Secrets.
+- Your internet connection is working.
+- Gemini API service is available.
+"""
